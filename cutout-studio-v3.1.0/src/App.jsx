@@ -308,10 +308,20 @@ export default function App() {
             console.warn('[portrait] нейросеть недоступна, используем классику', e);
           }
         }
+        let detectUrl = null;
+        if (!localCfg.removeBg && localCfg.autoBustCrop) {
+          // «Тільки кадр»: пиксели не трогаем, но голову и плечи ищем по маске нейросети
+          try {
+            detectUrl = await mlPersonCutout(item.file);
+          } catch (e) {
+            console.warn('[portrait] маска для кадрирования недоступна', e);
+          }
+        }
         outUrl = await standardizePortrait(srcUrl, {
           removeBg,
           autoBustCrop: localCfg.autoBustCrop,
           bgTolerance: localBgTol,
+          detectUrl,
         });
       } else {
         const b64 = await fileToB64(item.file);

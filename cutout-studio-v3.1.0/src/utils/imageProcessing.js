@@ -928,6 +928,7 @@ export async function standardizePortrait(
     autoBustCrop = true,
     bgTolerance = 38,
     edgeGradation = 50,
+    detectUrl = null, // вырезка (PNG с альфой) только для поиска головы и плеч, пиксели берутся из dataURL
   } = {}
 ) {
   const img = await loadImage(dataURL);
@@ -951,8 +952,18 @@ export async function standardizePortrait(
 
   const w = c.width;
   const h = c.height;
-  const d = ctx.getImageData(0, 0, w, h).data;
-  const det = detectSmartBgPalette(d, w, h);
+  let d = ctx.getImageData(0, 0, w, h).data;
+  const origPalette = detectSmartBgPalette(d, w, h);
+  let det = origPalette;
+  if (detectUrl) {
+    const dimg = await loadImage(detectUrl);
+    const dc = document.createElement('canvas');
+    dc.width = w;
+    dc.height = h;
+    dc.getContext('2d').drawImage(dimg, 0, 0, w, h);
+    d = dc.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, w, h).data;
+    det = { ...detectSmartBgPalette(d, w, h), alreadyTransparent: true };
+  }
   const hasAlphaBg = det.alreadyTransparent;
 
   const rowMinX = new Int32Array(h).fill(w);
@@ -1021,59 +1032,41 @@ export async function standardizePortrait(
   const headWidth = cntHead > 0 ? sumHeadW / cntHead : peakHeadW || w * 0.28;
   const headCenterX = cntHead > 0 ? sumCenterX / cntHead : w / 2;
 
-  let shoulderStartY = -1;
-  const maxShoulderScan = Math.min(bottomY, topY + Math.round(headWidth * 2.2));
-  for (let y = topY + Math.round(headWidth * 0.65); y <= maxShoulderScan; y++) {
-    if (widths[y] > headWidth * 1.42) {
-      shoulderStartY = y;
-      break;
-    }
-  }
-
-  const targetBustH =
-    shoulderStartY !== -1 && shoulderStartY - topY > headWidth * 0.65
-      ? Math.round((shoulderStartY - topY) * 1.54)
-      : Math.round(headWidth * 2.08);
-
-  const cutBottomY =
-    subjH > targetBustH * 1.08 ? Math.min(bottomY, topY + targetBustH) : bottomY;
-  const finalSubjH = cutBottomY - topY + 1;
-
-  // ширина кадра ограничена плечами (≈3.8 ширины головы), чтобы раскинутые руки не уменьшали портрет
-  const maxHalfW = headWidth * 1.9;
-  let minX = w;
-  let maxX = 0;
-  for (let y = topY; y <= cutBottomY; y++) {
-    if (rowMaxX[y] >= rowMinX[y]) {
-      const lo = Math.max(rowMinX[y], Math.floor(headCenterX - maxHalfW));
-      const hi = Math.min(rowMaxX[y], Math.ceil(headCenterX + maxHalfW));
-      if (hi < lo) continue;
-      if (lo < minX) minX = lo;
-      if (hi > maxX) maxX = hi;
-    }
-  }
-  const subjW = Math.max(16, maxX - minX + 1);
+  // Кадр строится от головы: голова по центру по горизонтали, сверху небольшой отступ.
+  // Масштаб задают плечи: ширина кадра ≈ 75% ширины плеч, но в пределах 1.8..2.2 измеренной ширины головы,
+  // чтобы грудь не занимала слишком много места, а раскинутые руки не уменьшали голову.
+  let shoulderW = 0;
+  const sy0 = Math.min(bottomY, topY + Math.round(headWidth * 1.7));
+  const sy1 = Math.min(bottomY, topY + Math.round(headWidth * 2.4));
+  for (let y = sy0; y <= sy1; y++) if (widths[y] > shoulderW) shoulderW = widths[y];
+  if (!shoulderW) shoulderW = headWidth * 2.6;
+  const S = Math.max(headWidth * 1.8, Math.min(shoulderW * 0.75, headWidth * 2.2));
 
   const OUT = 1024;
-  const TOP_PAD = 26;
-  const scale = Math.min((OUT - TOP_PAD) / finalSubjH, (OUT * 0.97) / subjW);
+  const left = headCenterX - S / 2;
+  const top = topY - S * 0.09;
 
   const out = document.createElement('canvas');
   out.width = OUT;
   out.height = OUT;
   const octx = out.getContext('2d');
+  if (!origPalette.alreadyTransparent && origPalette.palette[0]) {
+    const p = origPalette.palette[0];
+    octx.fillStyle = `rgb(${p[0]},${p[1]},${p[2]})`; // края кадра за пределами фото заливаем цветом фона
+    octx.fillRect(0, 0, OUT, OUT);
+  }
   octx.imageSmoothingEnabled = true;
   octx.imageSmoothingQuality = 'high';
 
-  const destW = Math.round(subjW * scale);
-  const destH = Math.round(finalSubjH * scale);
-  const bodyCenterX = (minX + maxX) / 2;
-  const anchorX = headCenterX * 0.65 + bodyCenterX * 0.35;
-  let dx = Math.round(OUT / 2 - (anchorX - minX) * scale);
-  if (destW <= OUT) dx = Math.max(8, Math.min(OUT - destW - 8, dx));
-  const dy = OUT - destH;
-
-  octx.drawImage(c, minX, topY, subjW, finalSubjH, dx, dy, destW, destH);
+  // часть кадра может выходить за границы исходного фото
+  const k = OUT / S;
+  const sx = Math.max(0, left);
+  const sy = Math.max(0, top);
+  const ex = Math.min(w, left + S);
+  const ey = Math.min(h, top + S);
+  if (ex > sx && ey > sy) {
+    octx.drawImage(c, sx, sy, ex - sx, ey - sy, (sx - left) * k, (sy - top) * k, (ex - sx) * k, (ey - sy) * k);
+  }
   return out.toDataURL('image/png');
 }
 
