@@ -160,6 +160,7 @@ export default function LogoTab({
             hint={t.useAiLogoShort}
           />
 
+          {(localEngine !== 'ai' || useGeminiLogo) && (
           <Accordion
             title={t.advancedTitle}
             summary={`${bgTolerance} · ${edgeGradation}%`}
@@ -245,6 +246,7 @@ export default function LogoTab({
 
             <Switch checked={cleanLetterHoles} onChange={setCleanLetterHoles} label={t.cleanLettersLabel} />
           </Accordion>
+          )}
         </div>
       </div>
 

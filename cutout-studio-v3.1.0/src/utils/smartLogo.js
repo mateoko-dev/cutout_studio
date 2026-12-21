@@ -2,7 +2,8 @@
 //   сначала классический алгоритм (мгновенно, сохраняет мелкий текст)
 //   результат плохой (текстура/мусор) -> лёгкая нейросеть U²-Netp локально в браузере
 //   совсем плохо (мелкий текст, тонкие линии) -> пользователь включает Gemini (отдельный переключатель)
-import { loadImage, autoTrimDataURL, processLogoLocalFile } from './imageProcessing';
+import { loadImage, autoTrimDataURL, processLogoLocalFile, softenEdges } from './imageProcessing';
+import { boxFilter } from './guidedFilter';
 import { predictMatte } from './mlBackground';
 
 async function fileToCanvas(fileOrUrl) {
@@ -66,15 +67,82 @@ async function inspectResult(dataUrl) {
   return out;
 }
 
-async function mlCutout(file, action, onProgress) {
+// Нейросеть работает в 320 px и «съедает» мелкий текст внутри фигуры. Закрываем такие «дырки»:
+// расширяем маску и сжимаем обратно (морфологическое закрытие), всё, что оказалось внутри силуэта, возвращается.
+function closeMatte(matte, w, h, r) {
+  const n = w * h;
+  const a = new Float32Array(n);
+  for (let i = 0; i < n; i++) a[i] = matte[i] > 100 ? 1 : 0;
+  const tmp = new Float32Array(n);
+  const b = new Float32Array(n);
+  boxFilter(a, w, h, r, b, tmp);
+  for (let i = 0; i < n; i++) a[i] = b[i] > 0.001 ? 1 : 0; // расширение
+  boxFilter(a, w, h, r, b, tmp);
+  for (let i = 0; i < n; i++) a[i] = b[i] > 0.999 ? 1 : 0; // сжатие
+  return a;
+}
+
+// Подписи рядом с эмблемой (NORTHWIND под щитом) нейросеть теряет. Берём цвет «чернил» самого логотипа
+// (тёмные пиксели внутри маски) и возвращаем рядом с фигурой пиксели такого же тёмного цвета.
+// Если логотип не тёмный, ничего не возвращаем: фон текстуры не должен попасть в результат.
+function recoverInk(d, matte, w, h) {
+  const n = w * h;
+  const keep = new Uint8Array(n);
+  const lum = (i) => 0.299 * d[i * 4] + 0.587 * d[i * 4 + 1] + 0.114 * d[i * 4 + 2];
+  const lums = [];
+  const step = Math.max(1, Math.floor(n / 20000));
+  for (let i = 0; i < n; i += step) if (matte[i] > 200) lums.push(lum(i));
+  if (lums.length < 50) return keep;
+  lums.sort((a, b) => a - b);
+  const thr = lums[Math.floor(lums.length * 0.2)];
+  if (thr > 90) return keep; // нет тёмных «чернил»
+  let sr = 0, sg = 0, sb = 0, c = 0;
+  for (let i = 0; i < n; i += step) {
+    if (matte[i] > 200 && lum(i) <= thr) {
+      sr += d[i * 4]; sg += d[i * 4 + 1]; sb += d[i * 4 + 2]; c++;
+    }
+  }
+  if (!c) return keep;
+  const ir = sr / c, ig = sg / c, ib = sb / c;
+  // зона поиска: расширенная маска
+  const near = new Float32Array(n);
+  for (let i = 0; i < n; i++) near[i] = matte[i] > 100 ? 1 : 0;
+  const tmp = new Float32Array(n);
+  const b = new Float32Array(n);
+  boxFilter(near, w, h, Math.max(3, Math.round(Math.max(w, h) / 4)), b, tmp);
+  for (let i = 0; i < n; i++) {
+    if (matte[i] > 100 || b[i] < 0.002) continue;
+    const dr = d[i * 4] - ir, dg = d[i * 4 + 1] - ig, db = d[i * 4 + 2] - ib;
+    if (Math.sqrt(dr * dr + dg * dg + db * db) < 55 && lum(i) < 110) keep[i] = 1;
+  }
+  // убираем одиночный шум: оставляем пиксели, у которых есть тёмные соседи
+  const out = new Uint8Array(n);
+  for (let y = 1; y < h - 1; y++) {
+    for (let x = 1; x < w - 1; x++) {
+      const i = y * w + x;
+      if (!keep[i]) continue;
+      const cnt = keep[i - 1] + keep[i + 1] + keep[i - w] + keep[i + w] + keep[i - w - 1] + keep[i - w + 1] + keep[i + w - 1] + keep[i + w + 1];
+      if (cnt >= 3) out[i] = 1;
+    }
+  }
+  return out;
+}
+
+async function mlCutout(file, action, onProgress, edgeGradation = 55) {
   const c = await fileToCanvas(file);
   const w = c.width;
   const h = c.height;
   const matte = await predictMatte(c, onProgress);
+  const closed = closeMatte(matte, w, h, Math.max(2, Math.round(Math.max(w, h) / 45)));
   const ctx = c.getContext('2d');
   const img = ctx.getImageData(0, 0, w, h);
-  for (let i = 0; i < w * h; i++) img.data[i * 4 + 3] = Math.min(img.data[i * 4 + 3], matte[i]);
+  const keep = recoverInk(img.data, matte, w, h);
+  for (let i = 0; i < w * h; i++) {
+    const a = Math.max(matte[i], closed[i] ? 255 : 0, keep[i] ? 255 : 0);
+    img.data[i * 4 + 3] = Math.min(img.data[i * 4 + 3], a);
+  }
   ctx.putImageData(img, 0, 0);
+  softenEdges(c, edgeGradation / 100);
   const cutUrl = c.toDataURL('image/png');
   return action === 'bg_only' ? cutUrl : autoTrimDataURL(cutUrl, 'transparent', true);
 }
@@ -94,7 +162,7 @@ export async function processLogoSmart(file, opts = {}) {
   }
   if (engine === 'ai') {
     onInfo?.({ engine: 'ai', reason: 'manual' });
-    return mlCutout(file, action, onProgress);
+    return mlCutout(file, action, onProgress, classicOpts.edgeGradation);
   }
 
   // авто: всегда сначала классика (быстро, сохраняет мелкий текст); на ИИ переходим,
@@ -106,5 +174,5 @@ export async function processLogoSmart(file, opts = {}) {
     return res;
   }
   onInfo?.({ engine: 'ai', reason: 'classic_failed' });
-  return mlCutout(file, action, onProgress);
+  return mlCutout(file, action, onProgress, classicOpts.edgeGradation);
 }

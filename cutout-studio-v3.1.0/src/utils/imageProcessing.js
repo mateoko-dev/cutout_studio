@@ -333,6 +333,47 @@ export function smartRemoveBgCanvas(
       }
     }
 
+    // Компоненты переднего плана: «буквой» считаем только компонент, у которого есть минимум 2 похожих по размеру
+    // соседа (так выглядит слово). Крупная эмблема с белой кнопкой/значком внутри соседей такого размера не имеет,
+    // поэтому её внутренние светлые элементы остаются.
+    const compId = new Int32Array(total).fill(-1);
+    const compAreas = [];
+    {
+      const st = new Int32Array(total);
+      for (let i = 0; i < total; i++) {
+        if (outerMask[i] || d[i * 4 + 3] <= 20 || compId[i] >= 0) continue;
+        const id = compAreas.length;
+        let sp = 0;
+        let area = 0;
+        st[sp++] = i;
+        compId[i] = id;
+        while (sp) {
+          const pI = st[--sp];
+          area++;
+          const px = pI % w;
+          const nb = [px > 0 ? pI - 1 : -1, px < w - 1 ? pI + 1 : -1, pI - w, pI + w];
+          for (let k = 0; k < 4; k++) {
+            const n = nb[k];
+            if (n < 0 || n >= total || compId[n] >= 0 || outerMask[n] || d[n * 4 + 3] <= 20) continue;
+            compId[n] = id;
+            st[sp++] = n;
+          }
+        }
+        compAreas.push(area);
+      }
+    }
+    const letterLike = compAreas.map((a, i) => {
+      if (a < 6) return false;
+      let sib = 0;
+      for (let j = 0; j < compAreas.length; j++) {
+        if (j === i || compAreas[j] < 6) continue;
+        const r = compAreas[j] / a;
+        if (r >= 0.2 && r <= 5) sib++;
+        if (sib >= 2) return true;
+      }
+      return false;
+    });
+
     if (fgMaxX >= fgMinX && fgMaxY >= fgMinY) {
       const fgArea = Math.max(1, (fgMaxX - fgMinX + 1) * (fgMaxY - fgMinY + 1));
       const holeTol = tolerance * 1.05;
@@ -344,7 +385,9 @@ export function smartRemoveBgCanvas(
           outerMask[start] ||
           visitedHole[start] ||
           d[start * 4 + 3] <= 20 ||
-          dPal[start] > holeTol
+          dPal[start] > holeTol ||
+          compId[start] < 0 ||
+          !letterLike[compId[start]]
         ) {
           continue;
         }
