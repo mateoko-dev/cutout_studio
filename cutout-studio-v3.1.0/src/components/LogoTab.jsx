@@ -27,6 +27,8 @@ export default function LogoTab({
   setCleanLetterHoles,
   useGeminiLogo,
   setUseGeminiLogo,
+  localEngine,
+  setLocalEngine,
   onAddFiles,
   onRunLogoBatch,
   onProcessOne,
@@ -268,6 +270,33 @@ export default function LogoTab({
               </div>
             </div>
           </label>
+
+          {!useGeminiLogo && (
+            <div className="p-2.5 rounded-control bg-surface-2 border border-border">
+              <div className="text-[12px] font-medium text-txt-strong mb-1.5">{t.engineLabel}</div>
+              <div className="grid grid-cols-3 gap-1">
+                {[
+                  ['auto', t.engineAuto],
+                  ['classic', t.engineClassic],
+                  ['ai', t.engineAi],
+                ].map(([id, label]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => setLocalEngine(id)}
+                    className={`px-2 py-1.5 rounded-control text-[11px] font-medium border transition ${
+                      localEngine === id
+                        ? 'bg-accent text-white border-accent'
+                        : 'bg-surface border-border text-txt-dim hover:text-txt-strong'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              <div className="text-[11px] text-txt-dim leading-snug mt-1.5">{t.engineHint}</div>
+            </div>
+          )}
         </div>
       </div>
 

@@ -6,6 +6,7 @@ dist/
 .DS_Store
 # результаты прогона и реальные логотипы клиентов — только локально
 стенд/results/
+стенд/results_*/
 стенд/logos/Chung Yuan Christian University.jpg
 стенд/logos/Ledeta Kifle Ketema SC.webp
 стенд/logos/Marina Sport U19.jpg

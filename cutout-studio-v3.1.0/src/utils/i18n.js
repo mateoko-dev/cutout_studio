@@ -51,6 +51,14 @@ export const TRANSLATIONS = {
     cleanLettersHint: 'Removes trapped background inside closed glyphs while preserving emblems.',
     useAiLogoLabel: 'Enhance clarity via Gemini AI before cutout',
     useAiLogoHint: 'Sharpens blurry low-res logos with Nano Banana before smart cutout.',
+    engineLabel: 'Local cutout engine (free)',
+    engineAuto: 'Auto',
+    engineClassic: 'Classic',
+    engineAi: 'Local AI',
+    engineHint: 'Auto: solid backgrounds use the fast classic cutout, complex backgrounds use the local AI model (light 4.6 MB model, runs offline in your browser). If the result is poor, enable Gemini above.',
+    engineUsedAi: 'Complex background: using local AI model…',
+    engineFallbackAi: 'Classic cutout failed, switching to local AI model…',
+    modelLoading: 'Loading AI model',
 
     // Portrait Tab
     portraitUploadTitle: 'Upload Portraits',
@@ -174,6 +182,14 @@ export const TRANSLATIONS = {
     cleanLettersHint: 'Очищує замкнені просвіти букв і цифр, зберігаючи великі внутрішні емблеми.',
     useAiLogoLabel: 'Покращити чіткість через Gemini AI перед вирізкою',
     useAiLogoHint: 'Реконструкція розмитих логотипів через Nano Banana з подальшим вирізанням.',
+    engineLabel: 'Локальний рушій вирізки (безкоштовно)',
+    engineAuto: 'Авто',
+    engineClassic: 'Класика',
+    engineAi: 'Локальний ШІ',
+    engineHint: 'Авто: однотонний фон — швидка класична вирізка, складний фон — локальна ШІ-модель (легка модель 4,6 МБ, працює офлайн у браузері). Якщо результат поганий — увімкніть Gemini вище.',
+    engineUsedAi: 'Складний фон: використовую локальну ШІ-модель…',
+    engineFallbackAi: 'Класична вирізка не впоралась, перемикаюсь на локальну ШІ-модель…',
+    modelLoading: 'Завантаження ШІ-моделі',
 
     // Portrait Tab
     portraitUploadTitle: 'Завантажити портрети',

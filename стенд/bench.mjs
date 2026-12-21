@@ -6,13 +6,14 @@ import fs from 'fs';
 import path from 'path';
 
 const OUT = 512, PAD = 0.08;
+const R = process.env.RESULTS || 'results';
 const MEAN = [0.485, 0.456, 0.406];
 const STD = [0.229, 0.224, 0.225];
 
 const MODELS = [
   { id: 'u2netp',    label: 'U²-Netp',          file: 'models/u2netp.onnx',            size: 320,  std: STD,        norm: 'max',   out: 'minmax' },
   { id: 'isnet',     label: 'IS-Net general',   file: 'models/isnet-general-use.onnx', size: 1024, std: [1, 1, 1],  norm: 'max',   out: 'minmax' },
-  { id: 'birefnet',  label: 'BiRefNet_lite',    file: 'models/birefnet_lite.onnx',     size: 1024, std: STD,        norm: '255',   out: 'sigmoid' },
+  { id: 'birefnet',  label: 'BiRefNet_lite',    file: 'models/birefnet_lite.onnx',     size: Number(process.env.BF_SIZE || 1024), std: STD,        norm: '255',   out: 'sigmoid' },
 ];
 
 async function loadRGB(file) {
@@ -116,8 +117,8 @@ for (const f of files) {
   const name = f.replace(/\.[^.]+$/, '');
   const file = path.join('logos', f);
   const { data: rgb, w, h } = await loadRGB(file);
-  fs.mkdirSync(`results/${name}`, { recursive: true });
-  await sharp(file).resize(OUT, OUT, { fit: 'contain', background: '#fff' }).png().toFile(`results/${name}/original.png`);
+  fs.mkdirSync(`${R}/${name}`, { recursive: true });
+  await sharp(file).resize(OUT, OUT, { fit: 'contain', background: '#fff' }).png().toFile(`${R}/${name}/original.png`);
   const truthPath = path.join('truth', name + '.png');
   const truth = fs.existsSync(truthPath) ? await sharp(truthPath).resize(w, h).greyscale().raw().toBuffer() : null;
   const row = { name, w, h, hasTruth: !!truth, m: {} };
@@ -125,10 +126,10 @@ for (const f of files) {
     const t0 = performance.now();
     const alpha = m.id === 'flood' ? floodBaseline(rgb, w, h) : await runModel(sessions[m.id], m, file, w, h);
     const ms = performance.now() - t0;
-    await finish(file, alpha, w, h, `results/${name}/${m.id}.png`);
+    await finish(file, alpha, w, h, `${R}/${name}/${m.id}.png`);
     row.m[m.id] = { ms: Math.round(ms), ...(truth ? metrics(alpha, truth) : {}) };
     console.log(name.padEnd(24), m.id.padEnd(9), String(Math.round(ms)).padStart(6), 'мс', truth ? `IoU ${row.m[m.id].iou.toFixed(3)} MAE ${row.m[m.id].mae.toFixed(3)}` : '');
   }
   results.push(row);
 }
-fs.writeFileSync('results/summary.json', JSON.stringify({ methods: methods.map(({ id, label }) => ({ id, label })), results }, null, 1));
+fs.writeFileSync(`${R}/summary.json`, JSON.stringify({ methods: methods.map(({ id, label }) => ({ id, label })), results }, null, 1));

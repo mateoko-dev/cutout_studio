@@ -3,3 +3,6 @@ dist
 .DS_Store
 .env
 .env.local
+
+# файлы onnxruntime-web, копируются скриптом scripts/copy-ort.mjs
+public/ort/

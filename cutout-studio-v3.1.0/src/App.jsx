@@ -7,6 +7,7 @@ import EditorModal from './components/EditorModal';
 import SettingsModal from './components/SettingsModal';
 import ShowcaseModal from './components/ShowcaseModal';
 import { TRANSLATIONS } from './utils/i18n';
+import { processLogoSmart } from './utils/smartLogo';
 import { LOGO_PROMPT, PORTRAIT_PRESETS, LOCAL_PORTRAIT_MODES } from './utils/prompts';
 import {
   getStoredApiKey,
@@ -46,6 +47,13 @@ export default function App() {
   const [edgeGradation, setEdgeGradation] = useState(55);
   const [cleanLetterHoles, setCleanLetterHoles] = useState(true);
   const [useGeminiLogo, setUseGeminiLogo] = useState(false);
+  const [localEngine, setLocalEngineState] = useState(
+    () => localStorage.getItem('cutout_local_engine') || 'auto'
+  ); // 'auto' | 'classic' | 'ai'
+  const setLocalEngine = (v) => {
+    setLocalEngineState(v);
+    localStorage.setItem('cutout_local_engine', v);
+  };
 
   // Portrait state
   const [portraitItems, setPortraitItems] = useState([]);
@@ -154,12 +162,23 @@ export default function App() {
         resDataUrl =
           action === 'bg_only' ? cutUrl : await autoTrimDataURL(cutUrl, 'transparent', true);
       } else {
-        resDataUrl = await processLogoLocalFile(item.file, {
+        let lastPct = -1;
+        resDataUrl = await processLogoSmart(item.file, {
           action,
+          engine: localEngine,
           tolerance: bgTolerance,
           edgeGradation,
           cleanLetterHoles,
           targetHex,
+          onInfo: ({ engine: used, reason }) => {
+            if (used === 'ai') notify(reason === 'classic_failed' ? t.engineFallbackAi : t.engineUsedAi);
+          },
+          onProgress: (pct) => {
+            if (pct !== lastPct && pct % 20 === 0) {
+              lastPct = pct;
+              notify(`${t.modelLoading} ${pct}%`);
+            }
+          },
         });
       }
 
@@ -312,6 +331,8 @@ export default function App() {
             setCleanLetterHoles={setCleanLetterHoles}
             useGeminiLogo={useGeminiLogo}
             setUseGeminiLogo={setUseGeminiLogo}
+            localEngine={localEngine}
+            setLocalEngine={setLocalEngine}
             onAddFiles={(files) => addFilesToQueue('logo', files)}
             onRunLogoBatch={runLogoBatch}
             onProcessOne={(id) => processLogoOne(id, 'bg_trim')}
