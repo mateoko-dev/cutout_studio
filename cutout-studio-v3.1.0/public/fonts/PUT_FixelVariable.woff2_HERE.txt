@@ -1,0 +1,1 @@
+Place FixelVariable.woff2 in public/fonts/FixelVariable.woff2 (system font fallback is active automatically).

@@ -1,0 +1,12 @@
+# модели (≈400 МБ), скачиваются отдельно
+стенд/models/
+node_modules/
+dist/
+.venv/
+.DS_Store
+# результаты прогона и реальные логотипы клиентов — только локально
+стенд/results/
+стенд/logos/Chung Yuan Christian University.jpg
+стенд/logos/Ledeta Kifle Ketema SC.webp
+стенд/logos/Marina Sport U19.jpg
+стенд/logos/arago de Sete.png
