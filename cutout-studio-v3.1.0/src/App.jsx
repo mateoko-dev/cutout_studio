@@ -32,7 +32,21 @@ import {
 export default function App() {
   const [theme, setTheme] = useState(() => localStorage.getItem('cutout_theme') || 'dark');
   const [lang, setLang] = useState(() => localStorage.getItem('cutout_lang') || 'uk');
-  const [activeTab, setActiveTab] = useState('logo');
+  const [activeTab, setActiveTabState] = useState(() =>
+    window.location.pathname.startsWith('/portraits') ? 'portrait' : 'logo'
+  );
+  // Вкладки живут на разных адресах (/ и /portraits), переключение без перезагрузки: очереди сохраняются
+  const setActiveTab = useCallback((tab) => {
+    setActiveTabState(tab);
+    const path = tab === 'portrait' ? '/portraits' : '/';
+    if (window.location.pathname !== path) window.history.pushState({}, '', path);
+  }, []);
+  useEffect(() => {
+    const onPop = () =>
+      setActiveTabState(window.location.pathname.startsWith('/portraits') ? 'portrait' : 'logo');
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
 
   const [model, setModel] = useState(() => getStoredModel());
   const [storageMode, setStorageMode] = useState(() => getStorageMode());
@@ -59,7 +73,7 @@ export default function App() {
 
   // Portrait state
   const [portraitItems, setPortraitItems] = useState([]);
-  const [portraitMode, setPortraitMode] = useState('sport_general');
+  const [portraitMode, setPortraitMode] = useState('local_bg_bust');
   const [portraitPrompt, setPortraitPrompt] = useState(PORTRAIT_PRESETS.sport_general.prompt);
   const [autoRemoveBg, setAutoRemoveBg] = useState(true);
   const [autoBustCrop, setAutoBustCrop] = useState(true);
@@ -80,6 +94,10 @@ export default function App() {
     document.documentElement.dataset.theme = theme;
     localStorage.setItem('cutout_theme', theme);
   }, [theme]);
+
+  useEffect(() => {
+    document.title = `${t.appName} — ${activeTab === 'portrait' ? t.tabPortraits : t.tabLogos}`;
+  }, [activeTab, t]);
 
   useEffect(() => {
     document.documentElement.lang = lang;
@@ -451,8 +469,7 @@ export default function App() {
             setAutoRemoveBg={setAutoRemoveBg}
             autoBustCrop={autoBustCrop}
             setAutoBustCrop={setAutoBustCrop}
-            localBgTol={localBgTol}
-            setLocalBgTol={setLocalBgTol}
+            geminiModelName={GEMINI_MODELS.find((m) => m.id === model)?.name || model}
             onAddFiles={(files) => addFilesToQueue('portrait', files)}
             onProcessOne={processPortraitOne}
             onProcessAll={processPortraitAll}
