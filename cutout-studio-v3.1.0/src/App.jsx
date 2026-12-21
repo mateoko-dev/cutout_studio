@@ -109,48 +109,75 @@ export default function App() {
       (f) => f.type.startsWith('image/') || f.name.toLowerCase().endsWith('.svg')
     );
     if (!valid.length) return;
-    const created = valid.map((f) => ({
-      id: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
-      name: f.name,
-      file: f,
-      status: 'pending',
-      result: null,
-      errorMsg: null,
-    }));
-    if (type === 'logo') setLogoItems((p) => [...p, ...created]);
-    else setPortraitItems((p) => [...p, ...created]);
+    const ids = valid.map(() => `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`);
+    const setter = type === 'logo' ? setLogoItems : setPortraitItems;
+    setter((prev) => {
+      // защита от дублей: одинаковое имя получает суффикс " (2)", " (3)"…
+      const stem = (n) => n.replace(/\.[^.]+$/, '');
+      const taken = new Set(prev.map((i) => stem(i.name).toLowerCase()));
+      const created = valid.map((f, idx) => {
+        const ext = f.name.match(/\.[^.]+$/)?.[0] || '';
+        const base = stem(f.name);
+        let candidate = base;
+        let n = 2;
+        while (taken.has(candidate.toLowerCase())) candidate = `${base} (${n++})`;
+        taken.add(candidate.toLowerCase());
+        return {
+          id: ids[idx],
+          name: `${candidate}${ext}`,
+          file: f,
+          status: 'pending',
+          result: null,
+          errorMsg: null,
+        };
+      });
+      return [...prev, ...created];
+    });
   }, []);
 
   // Файлы можно бросить в любое место окна
   useEffect(() => {
     let depth = 0;
+    let internal = false; // перетаскивание изображения из самой страницы (например, готового портрета): оверлей не нужен
     const hasFiles = (e) => [...(e.dataTransfer?.types || [])].includes('Files');
+    const dragStart = () => {
+      internal = true;
+    };
+    const dragEnd = () => {
+      internal = false;
+      depth = 0;
+      setDragging(false);
+    };
     const enter = (e) => {
-      if (!hasFiles(e) || editorTarget) return;
+      if (internal || !hasFiles(e) || editorTarget) return;
       depth++;
       setDragging(true);
     };
     const over = (e) => {
-      if (hasFiles(e)) e.preventDefault();
+      if (!internal && hasFiles(e)) e.preventDefault();
     };
     const leave = (e) => {
-      if (!hasFiles(e)) return;
+      if (internal || !hasFiles(e)) return;
       depth = Math.max(0, depth - 1);
       if (!depth) setDragging(false);
     };
     const drop = (e) => {
-      if (!hasFiles(e)) return;
+      if (internal || !hasFiles(e)) return;
       e.preventDefault();
       depth = 0;
       setDragging(false);
       if (editorTarget || settingsOpen) return;
       addFilesToQueue(activeTab, [...e.dataTransfer.files]);
     };
+    window.addEventListener('dragstart', dragStart);
+    window.addEventListener('dragend', dragEnd);
     window.addEventListener('dragenter', enter);
     window.addEventListener('dragover', over);
     window.addEventListener('dragleave', leave);
     window.addEventListener('drop', drop);
     return () => {
+      window.removeEventListener('dragstart', dragStart);
+      window.removeEventListener('dragend', dragEnd);
       window.removeEventListener('dragenter', enter);
       window.removeEventListener('dragover', over);
       window.removeEventListener('dragleave', leave);
@@ -543,7 +570,7 @@ export default function App() {
       )}
 
       {dragging && (
-        <div className="fixed inset-0 z-[200] bg-black/60 backdrop-blur-sm flex items-center justify-center pointer-events-none fade-up">
+        <div className="fixed inset-0 z-[200] bg-black/60 flex items-center justify-center pointer-events-none">
           <div className="px-10 py-8 rounded-card border-2 border-dashed border-accent bg-surface/90 text-center">
             <div className="text-[18px] font-semibold text-txt-strong">{t.dropAnywhere}</div>
             <div className="text-[12px] text-txt-dim mt-1">{t.dropAnywhereSub}</div>

@@ -12,6 +12,7 @@ export default function QueueCard({
   onRemove,
 }) {
   const [origSrc, setOrigSrc] = useState('');
+  const [resultBlob, setResultBlob] = useState('');
   const [holdOriginal, setHoldOriginal] = useState(false);
 
   const extMatch = item.name.match(/\.[^.]+$/)?.[0] || '.png';
@@ -29,6 +30,45 @@ export default function QueueCard({
       return () => URL.revokeObjectURL(url);
     }
   }, [item.file]);
+
+  // Готовый результат хранится как data URL (тяжёлый для DOM и drag-and-drop); для показа и перетаскивания делаем blob-ссылку
+  useEffect(() => {
+    if (!item.result) {
+      setResultBlob('');
+      return undefined;
+    }
+    let url = '';
+    let cancelled = false;
+    fetch(item.result)
+      .then((r) => r.blob())
+      .then((b) => {
+        if (cancelled) return;
+        url = URL.createObjectURL(b);
+        setResultBlob(url);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [item.result]);
+
+  // Перетаскивание готового изображения на рабочий стол / в другие приложения: отдаём как файл PNG, превью маленькое
+  const onResultDragStart = (e) => {
+    if (!resultBlob || holdOriginal) return;
+    const base = item.name.replace(/\.[^.]+$/, '').trim() || 'cutout';
+    e.dataTransfer.effectAllowed = 'copy';
+    e.dataTransfer.setData('DownloadURL', `image/png:${base}.png:${resultBlob}`);
+    const ghost = document.createElement('div');
+    ghost.style.cssText = 'position:fixed;top:-200px;left:-200px;width:88px;height:88px;border-radius:8px;overflow:hidden;background:#222';
+    const gi = document.createElement('img');
+    gi.src = resultBlob;
+    gi.style.cssText = 'width:88px;height:88px;object-fit:contain';
+    ghost.appendChild(gi);
+    document.body.appendChild(ghost);
+    e.dataTransfer.setDragImage(ghost, 44, 44);
+    setTimeout(() => ghost.remove(), 0);
+  };
 
   const commitRename = () => {
     const trimmed = draftName.trim();
@@ -49,7 +89,7 @@ export default function QueueCard({
     error: { label: t.statusError, dot: 'bg-error' },
   };
   const st = statusMap[item.status] || statusMap.pending;
-  const displaySrc = holdOriginal && origSrc ? origSrc : item.result || origSrc;
+  const displaySrc = holdOriginal && origSrc ? origSrc : resultBlob || item.result || origSrc;
 
   return (
     <div
@@ -66,6 +106,8 @@ export default function QueueCard({
           <img
             src={displaySrc}
             alt={item.name}
+            draggable={item.status === 'done' && Boolean(resultBlob)}
+            onDragStart={onResultDragStart}
             className="max-w-full max-h-full object-contain select-none"
           />
         )}
