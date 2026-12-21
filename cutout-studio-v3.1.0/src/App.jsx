@@ -326,11 +326,13 @@ export default function App() {
       if (localCfg) {
         let srcUrl = await fileToDataURL(item.file);
         let removeBg = localCfg.removeBg;
+        let isCutout = false;
         if (removeBg) {
           // нейросеть вырезает человека, классический метод остаётся запасным вариантом
           try {
             srcUrl = await mlPersonCutout(item.file);
             removeBg = false;
+            isCutout = true;
           } catch (e) {
             console.warn('[portrait] нейросеть недоступна, используем классику', e);
           }
@@ -350,6 +352,7 @@ export default function App() {
           bgTolerance: localBgTol,
           edgeGradation,
           detectUrl,
+          isCutout,
         });
       } else {
         const b64 = await fileToB64(item.file);

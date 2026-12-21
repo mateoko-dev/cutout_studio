@@ -929,6 +929,7 @@ export async function standardizePortrait(
     autoBustCrop = true,
     bgTolerance = 38,
     edgeGradation = 50,
+    isCutout = false, // на входе уже вырезка с прозрачным фоном: ищем человека по альфе, фон не красим
     detectUrl = null, // вырезка (PNG с альфой) только для поиска головы и плеч, пиксели берутся из dataURL
   } = {}
 ) {
@@ -954,7 +955,9 @@ export async function standardizePortrait(
   const w = c.width;
   const h = c.height;
   let d = ctx.getImageData(0, 0, w, h).data;
-  const origPalette = detectSmartBgPalette(d, w, h);
+  const origPalette = isCutout
+    ? { palette: [[255, 255, 255]], alreadyTransparent: true }
+    : detectSmartBgPalette(d, w, h);
   let det = origPalette;
   if (detectUrl) {
     const dimg = await loadImage(detectUrl);
