@@ -1,7 +1,7 @@
 // Guided filter (He et al.): подтягивает грубую маску нейросети к реальным границам изображения.
 // Чистый JS без зависимостей от DOM, работает и в браузере, и в Node (стенд).
 
-function boxFilter(src, w, h, r, dst, tmp) {
+export function boxFilter(src, w, h, r, dst, tmp) {
   // быстрое усреднение в окне (2r+1)x(2r+1) через бегущие суммы, края усредняются по доступным пикселям
   for (let y = 0; y < h; y++) {
     let sum = 0;

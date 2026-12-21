@@ -1,3 +1,5 @@
+import { renderDemoSource } from './demoArt';
+import { boxFilter } from './guidedFilter';
 export function loadImage(src) {
   return new Promise((resolve, reject) => {
     const img = new Image();
@@ -615,6 +617,103 @@ export function smartRemoveBgCanvas(
 
 export const floodFillRemoveBgCanvas = smartRemoveBgCanvas;
 
+
+/**
+ * Сглаживание краёв после вырезки: движок даёт бинарный альфа-канал (0 или 255), отсюда «ступеньки».
+ * 1) альфа размывается и пропускается через S-кривую: получается честное сглаживание по краю
+ * 2) цвет краевых пикселей берётся из ближайшей внутренней области, чтобы не было светлого/тёмного ободка
+ * @param amount 0..1 сила (связана с ползунком «Плавність краю та анти-ореол»)
+ */
+export function softenEdges(canvas, amount = 0.55) {
+  const w = canvas.width;
+  const h = canvas.height;
+  if (!w || !h || amount <= 0) return canvas;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  const img = ctx.getImageData(0, 0, w, h);
+  const d = img.data;
+  const n = w * h;
+
+  const a = new Float32Array(n);
+  let hasAlpha = false;
+  for (let i = 0; i < n; i++) {
+    a[i] = d[i * 4 + 3] / 255;
+    if (a[i] < 0.99) hasAlpha = true;
+  }
+  if (!hasAlpha) return canvas;
+
+  const r = Math.max(1, Math.round((Math.max(w, h) / 900) * (0.6 + amount)));
+  const tmp = new Float32Array(n);
+  const b1 = new Float32Array(n);
+  const b2 = new Float32Array(n);
+  boxFilter(a, w, h, r, b1, tmp);
+  boxFilter(b1, w, h, r, b2, tmp);
+
+  const k = 0.5 * (0.3 + 0.7 * amount); // полуширина «рампы» вокруг 0.5
+  const na = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    if (a[i] > 0.99 && b2[i] > 0.97) {
+      na[i] = 1; // внутренность
+      continue;
+    }
+    if (a[i] < 0.01 && b2[i] < 0.03) {
+      na[i] = 0; // далёкий фон
+      continue;
+    }
+    const u = Math.max(0, Math.min(1, (b2[i] - (0.5 - k)) / (2 * k)));
+    let v = u * u * (3 - 2 * u);
+    // тонкие линии (1-2 px) не должны пропадать
+    if (a[i] > 0.99 && v < 0.7 && b2[i] < 0.6) v = 0.7;
+    na[i] = v;
+  }
+
+  // «твёрдые» пиксели, откуда берём цвет: непрозрачные и не на границе
+  const solid = new Uint8Array(n);
+  for (let i = 0; i < n; i++) solid[i] = a[i] > 0.99 && b2[i] > 0.9 ? 1 : 0;
+
+  const R = r + 3;
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = y * w + x;
+      const v = na[i];
+      if (v <= 0 || v >= 1) {
+        d[i * 4 + 3] = Math.round(v * 255);
+        continue;
+      }
+      let sr = 0;
+      let sg = 0;
+      let sb = 0;
+      let cnt = 0;
+      const y0 = Math.max(0, y - R);
+      const y1 = Math.min(h - 1, y + R);
+      const x0 = Math.max(0, x - R);
+      const x1 = Math.min(w - 1, x + R);
+      for (let yy = y0; yy <= y1; yy++) {
+        for (let xx = x0; xx <= x1; xx++) {
+          const j = yy * w + xx;
+          if (solid[j]) {
+            sr += d[j * 4];
+            sg += d[j * 4 + 1];
+            sb += d[j * 4 + 2];
+            cnt++;
+          }
+        }
+      }
+      if (cnt > 0) {
+        d[i * 4] = Math.round(sr / cnt);
+        d[i * 4 + 1] = Math.round(sg / cnt);
+        d[i * 4 + 2] = Math.round(sb / cnt);
+        d[i * 4 + 3] = Math.round(v * 255);
+      } else if (a[i] > 0.5) {
+        d[i * 4 + 3] = Math.round(v * 255); // нет внутренней области рядом (тонкая линия): оставляем свой цвет
+      } else {
+        d[i * 4 + 3] = 0; // иначе получился бы тёмный/светлый ободок
+      }
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  return canvas;
+}
+
 export function ensureTransparentCanvas(canvas, options = {}) {
   const ctx = canvas.getContext('2d');
   const { width: w, height: h } = canvas;
@@ -624,7 +723,9 @@ export function ensureTransparentCanvas(canvas, options = {}) {
     removeSmallAlphaIslands(canvas, 0.001);
     return canvas;
   }
-  return smartRemoveBgCanvas(canvas, options);
+  const out = smartRemoveBgCanvas(canvas, options);
+  softenEdges(out || canvas, (options.edgeGradation ?? 55) / 100);
+  return out || canvas;
 }
 
 // Smart Auto-Trim: trims transparent margins OR uniform solid/colored margins of any color
@@ -742,6 +843,7 @@ export async function processLogoLocalFile(
       cleanLetterHoles,
       targetHex,
     });
+    softenEdges(c, edgeGradation / 100);
 
     const cutUrl = c.toDataURL('image/png');
     if (action === 'bg_only') {
@@ -911,78 +1013,19 @@ export async function standardizePortrait(
 export const standardizePlayerPortrait = standardizePortrait;
 
 export async function createDemoShowcasePair(kind = 'logo') {
-  const cBefore = document.createElement('canvas');
-  cBefore.width = 480;
-  cBefore.height = 320;
-  const bctx = cBefore.getContext('2d');
+  const beforeUrl = await renderDemoSource(kind);
 
   if (kind === 'logo') {
-    const grad = bctx.createLinearGradient(0, 0, 480, 320);
-    grad.addColorStop(0, '#f3f2ee');
-    grad.addColorStop(1, '#dfdcd4');
-    bctx.fillStyle = grad;
-    bctx.fillRect(0, 0, 480, 320);
-
-    bctx.fillStyle = '#dc2626';
-    bctx.beginPath();
-    if (bctx.roundRect) {
-      bctx.roundRect(190, 38, 100, 100, 24);
-    } else {
-      bctx.rect(190, 38, 100, 100);
-    }
-    bctx.fill();
-
-    bctx.fillStyle = '#ffffff';
-    bctx.beginPath();
-    bctx.arc(240, 88, 26, 0, Math.PI * 2);
-    bctx.fill();
-
-    bctx.fillStyle = '#171717';
-    bctx.font = '800 54px sans-serif';
-    bctx.textAlign = 'center';
-    bctx.fillText('APDO PRO', 240, 224);
-
-    const beforeUrl = cBefore.toDataURL('image/png');
+    // без обрезки: «после» совпадает с «до» по кадру, на слайдере видно, как уходит фон
     const afterUrl = await processLogoLocalFile(beforeUrl, {
-      action: 'bg_trim',
+      action: 'bg_only',
       tolerance: 40,
-      edgeGradation: 55,
+      edgeGradation: 60,
       cleanLetterHoles: true,
     });
     return { beforeUrl, afterUrl };
   }
 
-  const pGrad = bctx.createLinearGradient(0, 0, 0, 320);
-  pGrad.addColorStop(0, '#e5e7eb');
-  pGrad.addColorStop(1, '#cbd5e1');
-  bctx.fillStyle = pGrad;
-  bctx.fillRect(0, 0, 480, 320);
-
-  bctx.fillStyle = '#1f2937';
-  bctx.beginPath();
-  bctx.ellipse(240, 315, 132, 96, 0, Math.PI, 0);
-  bctx.fill();
-
-  bctx.fillStyle = '#dc2626';
-  bctx.beginPath();
-  bctx.moveTo(205, 225);
-  bctx.lineTo(240, 268);
-  bctx.lineTo(275, 225);
-  bctx.closePath();
-  bctx.fill();
-
-  bctx.fillStyle = '#d6a584';
-  bctx.fillRect(222, 182, 36, 48);
-  bctx.beginPath();
-  bctx.ellipse(240, 138, 48, 58, 0, 0, Math.PI * 2);
-  bctx.fill();
-
-  bctx.fillStyle = '#111827';
-  bctx.beginPath();
-  bctx.ellipse(240, 98, 50, 28, 0, Math.PI, 0);
-  bctx.fill();
-
-  const beforeUrl = cBefore.toDataURL('image/png');
   const afterUrl = await standardizePortrait(beforeUrl, {
     removeBg: true,
     autoBustCrop: true,

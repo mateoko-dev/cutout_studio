@@ -120,3 +120,38 @@ textarea:focus-visible {
 input[type="range"] {
   accent-color: var(--accent);
 }
+
+/* Плавное раскрытие блоков (Accordion): высота анимируется через grid-template-rows */
+.acc {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  visibility: hidden; /* закрытое содержимое не попадает в Tab-навигацию */
+  transition: grid-template-rows 0.35s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.25s ease, visibility 0s linear 0.35s;
+}
+.acc[data-open="true"] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  visibility: visible;
+  transition-delay: 0s;
+}
+.acc-inner {
+  overflow: hidden;
+  min-height: 0;
+}
+
+/* Скрыть полосу прокрутки, прокрутка при необходимости остаётся */
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+@keyframes fade-up {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.fade-up {
+  animation: fade-up 0.35s cubic-bezier(0.4, 0, 0.2, 1) both;
+}

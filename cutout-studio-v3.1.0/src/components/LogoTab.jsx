@@ -1,4 +1,4 @@
-import React, { useRef } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   ImagePlus,
   Sparkles,
@@ -9,7 +9,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import QueueCard from './QueueCard';
-import InfoTooltip from './InfoTooltip';
+import { Segmented, Switch, Accordion } from './ui';
 import BeforeAfterInline from './BeforeAfterInline';
 
 export default function LogoTab({
@@ -43,6 +43,7 @@ export default function LogoTab({
   onOpenShowcase,
 }) {
   const inputRef = useRef(null);
+  const [advancedOpen, setAdvancedOpen] = useState(false);
 
   const hasItems = items.length > 0;
   const hasDone = items.some((i) => i.status === 'done');
@@ -58,17 +59,10 @@ export default function LogoTab({
 
   return (
     <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-[364px_1fr] gap-4 lg:h-full">
-      {/* LEFT COLUMN */}
-      <div className="flex flex-col gap-4 lg:h-full min-h-0 lg:overflow-y-auto pr-0.5">
-        {/* UPLOAD + PRIMARY RED ACTION & 2 SECONDARY ACTIONS */}
-        <div className="bg-surface border border-border rounded-card p-4 flex flex-col gap-3">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[13px] font-semibold text-txt-strong">
-              {t.logoUploadTitle}
-            </span>
-            <InfoTooltip text={t.logoUploadTip} />
-          </div>
-
+      {/* LEFT COLUMN: компактно, без прокрутки */}
+      <div className="flex flex-col gap-3 lg:h-full min-h-0 lg:overflow-y-auto no-scrollbar">
+        {/* ЗАГРУЗКА + ГЛАВНОЕ ДЕЙСТВИЕ */}
+        <div className="bg-surface border border-border rounded-card p-3.5 flex flex-col gap-2.5">
           <div
             onClick={() => inputRef.current?.click()}
             onDragOver={(e) => {
@@ -79,12 +73,14 @@ export default function LogoTab({
               e.currentTarget.classList.remove('border-accent', 'bg-accent-soft');
             }}
             onDrop={handleDrop}
-            className="min-h-[108px] border border-dashed border-border-hi rounded-control p-4 text-center cursor-pointer bg-surface-2 hover:border-accent transition-ui flex flex-col items-center justify-center"
+            className="group h-[76px] border border-dashed border-border-hi rounded-control px-4 cursor-pointer bg-surface-2/60 hover:border-accent hover:bg-accent-soft transition-ui flex items-center gap-3.5"
           >
-            <ImagePlus className="mb-2 text-txt-dim" size={24} />
-            <div className="text-[12px] text-txt-dim">
-              <strong className="text-txt-strong font-semibold">{t.dropClick}</strong>{' '}
-              {t.dropOrDrag}
+            <span className="w-10 h-10 rounded-control bg-surface-3 group-hover:bg-accent group-hover:text-white text-txt-dim flex items-center justify-center shrink-0 transition-ui">
+              <ImagePlus size={20} />
+            </span>
+            <div className="min-w-0 leading-snug">
+              <div className="text-[13px] font-semibold text-txt-strong">{t.dropClick}</div>
+              <div className="text-[11.5px] text-txt-dim">{t.dropOrDrag}</div>
             </div>
           </div>
 
@@ -100,34 +96,31 @@ export default function LogoTab({
             }}
           />
 
-          {/* 1. MAIN RED CTA: REMOVE BG + AUTO-TRIM */}
           <button
             type="button"
             onClick={() => onRunLogoBatch('bg_trim')}
             disabled={!hasItems || isBusy}
-            className="w-full h-11 px-4 rounded-control bg-accent hover:bg-accent-hover text-white text-[13px] font-semibold flex items-center justify-center gap-2 disabled:opacity-40 transition-ui"
+            className="w-full h-11 px-4 rounded-control bg-accent hover:bg-accent-hover text-white text-[13px] font-semibold flex items-center justify-center gap-2 disabled:opacity-40 active:scale-[0.99] transition-ui"
           >
             <Sparkles size={16} />
             <span>{t.mainLogoActionBtn}</span>
           </button>
 
-          {/* 2. SECONDARY PAIR: TRIM MARGINS (LEFT) | REMOVE BG (RIGHT) */}
           <div className="grid grid-cols-2 gap-2">
             <button
               type="button"
               onClick={() => onRunLogoBatch('trim_only')}
               disabled={!hasItems || isBusy}
-              className="h-9 px-3 rounded-control bg-surface-2 border border-border-hi text-[12px] font-medium text-txt hover:text-txt-strong hover:border-accent disabled:opacity-40 flex items-center justify-center gap-1.5 transition-ui"
+              className="h-9 px-3 rounded-control bg-surface-2 border border-border text-[12px] font-medium text-txt-dim hover:text-txt-strong hover:border-border-hi disabled:opacity-40 flex items-center justify-center gap-1.5 transition-ui"
             >
               <Crop size={14} />
               <span>{t.trimMarginsBtn}</span>
             </button>
-
             <button
               type="button"
               onClick={() => onRunLogoBatch('bg_only')}
               disabled={!hasItems || isBusy}
-              className="h-9 px-3 rounded-control bg-surface-2 border border-border-hi text-[12px] font-medium text-txt hover:text-txt-strong hover:border-accent disabled:opacity-40 flex items-center justify-center gap-1.5 transition-ui"
+              className="h-9 px-3 rounded-control bg-surface-2 border border-border text-[12px] font-medium text-txt-dim hover:text-txt-strong hover:border-border-hi disabled:opacity-40 flex items-center justify-center gap-1.5 transition-ui"
             >
               <Scissors size={14} />
               <span>{t.removeBgOnlyBtn}</span>
@@ -135,169 +128,123 @@ export default function LogoTab({
           </div>
         </div>
 
-        {/* SMART BACKGROUND ENGINE CONTROLS */}
-        <div className="bg-surface border border-border rounded-card p-4 space-y-3.5 mt-auto">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[13px] font-semibold text-txt-strong">
-              {t.logoEngineTitle}
-            </span>
-            <InfoTooltip text={t.logoEngineTip} />
+        {/* НАСТРОЙКИ: главное видно сразу, остальное в раскрывашке (раскрывается вниз, ничего не сдвигая выше) */}
+        <div className="bg-surface border border-border rounded-card p-3.5 flex flex-col gap-3">
+          <div className="space-y-2">
+            <div className="text-[12px] font-semibold text-txt-strong">{t.cutEngineTitle}</div>
+            <Segmented
+              disabled={useGeminiLogo}
+              value={localEngine}
+              onChange={setLocalEngine}
+              options={[
+                { id: 'auto', label: t.engineAuto },
+                { id: 'classic', label: t.engineClassic },
+                { id: 'ai', label: t.engineAi },
+              ]}
+            />
+            <p key={`${localEngine}-${useGeminiLogo}`} className="fade-up text-[11px] text-txt-faint leading-snug min-h-[30px]">
+              {useGeminiLogo
+                ? t.engineHintGemini
+                : localEngine === 'auto'
+                ? t.engineHintAuto
+                : localEngine === 'classic'
+                ? t.engineHintClassic
+                : t.engineHintAi}
+            </p>
           </div>
 
-          <div className="space-y-1.5">
-            <span className="block text-[12px] font-medium text-txt-dim">
-              {t.bgDetectLabel}
-            </span>
-            <div className="flex items-center gap-2">
-              <div className="grid grid-cols-2 gap-1.5 flex-1">
-                {[
-                  ['auto', t.bgAutoMode],
-                  ['custom', t.bgCustomMode],
-                ].map(([id, lbl]) => (
-                  <button
-                    key={id}
-                    type="button"
-                    onClick={() => setBgMode(id)}
-                    className={`h-9 px-2.5 rounded-control border text-[12px] font-medium truncate transition-ui ${
-                      bgMode === id
-                        ? 'border-accent bg-accent-soft text-txt-strong'
-                        : 'border-border bg-surface-2 text-txt-dim hover:border-border-hi'
-                    }`}
-                  >
-                    {lbl}
-                  </button>
-                ))}
+          <Switch
+            checked={useGeminiLogo}
+            onChange={setUseGeminiLogo}
+            label={t.useAiLogoLabel}
+            hint={t.useAiLogoShort}
+          />
+
+          <Accordion
+            title={t.advancedTitle}
+            summary={`${bgTolerance} · ${edgeGradation}%`}
+            open={advancedOpen}
+            onToggle={() => setAdvancedOpen((v) => !v)}
+          >
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-[11.5px] font-medium text-txt-dim shrink-0">{t.bgDetectLabel}</span>
+              <div className="flex items-center gap-2 min-w-0">
+                <div className="w-[168px]">
+                  <Segmented
+                    value={bgMode}
+                    onChange={setBgMode}
+                    options={[
+                      { id: 'auto', label: t.bgAutoShort },
+                      { id: 'custom', label: t.bgCustomMode },
+                    ]}
+                  />
+                </div>
+                {bgMode === 'custom' && (
+                  <input
+                    type="color"
+                    value={customBgHex}
+                    onChange={(e) => setCustomBgHex(e.target.value)}
+                    aria-label={t.bgCustomMode}
+                    className="fade-up w-9 h-9 p-0.5 rounded-control border border-border-hi bg-surface-2 cursor-pointer shrink-0"
+                  />
+                )}
               </div>
-              {bgMode === 'custom' && (
-                <input
-                  type="color"
-                  value={customBgHex}
-                  onChange={(e) => setCustomBgHex(e.target.value)}
-                  aria-label={t.bgCustomMode}
-                  className="w-9 h-9 rounded-control border border-border-hi bg-surface-2 cursor-pointer shrink-0"
-                />
-              )}
             </div>
-          </div>
 
-          {/* Slider 1: Background Removal Gradation */}
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between text-[12px]">
-              <span className="text-txt-dim">{t.bgToleranceLabel}</span>
-              <div className="flex items-center gap-1.5">
-                {[
-                  [22, t.gradSoft],
-                  [38, t.gradBalanced],
-                  [62, t.gradStrong],
-                ].map(([val, tag]) => (
-                  <button
-                    key={val}
-                    type="button"
-                    onClick={() => setBgTolerance(val)}
-                    className={`px-1.5 py-0.5 rounded text-[10px] font-medium transition-ui ${
-                      Math.abs(bgTolerance - val) <= 3
-                        ? 'bg-accent text-white'
-                        : 'bg-surface-2 text-txt-dim hover:text-txt-strong'
-                    }`}
-                  >
-                    {tag}
-                  </button>
-                ))}
-                <span className="font-semibold tabular-nums text-txt-strong min-w-[26px] text-right">
-                  {bgTolerance}
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between gap-2 text-[11.5px]">
+                <span className="text-txt-dim truncate">
+                  {t.bgToleranceLabel}{' '}
+                  <span className="font-semibold tabular-nums text-txt-strong">{bgTolerance}</span>
                 </span>
+                <div className="flex gap-1 shrink-0">
+                  {[
+                    [22, t.gradSoft],
+                    [38, t.gradBalanced],
+                    [62, t.gradStrong],
+                  ].map(([val, tag]) => (
+                    <button
+                      key={val}
+                      type="button"
+                      onClick={() => setBgTolerance(val)}
+                      className={`px-2 h-5 rounded-md text-[10px] font-medium transition-ui ${
+                        Math.abs(bgTolerance - val) <= 3
+                          ? 'bg-accent text-white'
+                          : 'bg-surface-3 text-txt-dim hover:text-txt-strong'
+                      }`}
+                    >
+                      {tag}
+                    </button>
+                  ))}
+                </div>
               </div>
+              <input
+                type="range"
+                min="5"
+                max="95"
+                value={bgTolerance}
+                onChange={(e) => setBgTolerance(Number(e.target.value))}
+                className="w-full"
+              />
             </div>
-            <input
-              type="range"
-              min="5"
-              max="95"
-              value={bgTolerance}
-              onChange={(e) => setBgTolerance(Number(e.target.value))}
-              className="w-full"
-            />
-          </div>
 
-          {/* Slider 2: Edge Softness & Anti-Halo */}
-          <div className="space-y-1">
-            <div className="flex items-center justify-between text-[12px]">
-              <span className="text-txt-dim">{t.edgeGradationLabel}</span>
-              <span className="font-semibold tabular-nums text-txt-strong">
-                {edgeGradation}%
-              </span>
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between text-[11.5px]">
+                <span className="text-txt-dim">{t.edgeGradationLabel}</span>
+                <span className="font-semibold tabular-nums text-txt-strong">{edgeGradation}%</span>
+              </div>
+              <input
+                type="range"
+                min="0"
+                max="100"
+                value={edgeGradation}
+                onChange={(e) => setEdgeGradation(Number(e.target.value))}
+                className="w-full"
+              />
             </div>
-            <input
-              type="range"
-              min="0"
-              max="100"
-              value={edgeGradation}
-              onChange={(e) => setEdgeGradation(Number(e.target.value))}
-              className="w-full"
-            />
-          </div>
 
-          {/* Toggle 1: Clean BG inside letters (А, Р, Д, О...) */}
-          <label className="flex items-start gap-2.5 p-2.5 rounded-control bg-surface-2 border border-border cursor-pointer select-none">
-            <input
-              type="checkbox"
-              checked={cleanLetterHoles}
-              onChange={(e) => setCleanLetterHoles(e.target.checked)}
-              className="mt-0.5 accent-accent"
-            />
-            <div className="min-w-0">
-              <div className="text-[12px] font-semibold text-txt-strong">
-                {t.cleanLettersLabel}
-              </div>
-              <div className="text-[11px] text-txt-dim leading-snug mt-0.5">
-                {t.cleanLettersHint}
-              </div>
-            </div>
-          </label>
-
-          {/* Toggle 2: Optional Gemini AI pre-enhancement */}
-          <label className="flex items-start gap-2.5 p-2.5 rounded-control bg-surface-2 border border-border cursor-pointer select-none">
-            <input
-              type="checkbox"
-              checked={useGeminiLogo}
-              onChange={(e) => setUseGeminiLogo(e.target.checked)}
-              className="mt-0.5 accent-accent"
-            />
-            <div className="min-w-0">
-              <div className="text-[12px] font-medium text-txt-strong">
-                {t.useAiLogoLabel}
-              </div>
-              <div className="text-[11px] text-txt-dim leading-snug mt-0.5">
-                {t.useAiLogoHint}
-              </div>
-            </div>
-          </label>
-
-          {!useGeminiLogo && (
-            <div className="p-2.5 rounded-control bg-surface-2 border border-border">
-              <div className="text-[12px] font-medium text-txt-strong mb-1.5">{t.engineLabel}</div>
-              <div className="grid grid-cols-3 gap-1">
-                {[
-                  ['auto', t.engineAuto],
-                  ['classic', t.engineClassic],
-                  ['ai', t.engineAi],
-                ].map(([id, label]) => (
-                  <button
-                    key={id}
-                    type="button"
-                    onClick={() => setLocalEngine(id)}
-                    className={`px-2 py-1.5 rounded-control text-[11px] font-medium border transition ${
-                      localEngine === id
-                        ? 'bg-accent text-white border-accent'
-                        : 'bg-surface border-border text-txt-dim hover:text-txt-strong'
-                    }`}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-              <div className="text-[11px] text-txt-dim leading-snug mt-1.5">{t.engineHint}</div>
-            </div>
-          )}
+            <Switch checked={cleanLetterHoles} onChange={setCleanLetterHoles} label={t.cleanLettersLabel} />
+          </Accordion>
         </div>
       </div>
 
