@@ -129,6 +129,14 @@ export const LOCAL_PORTRAIT_MODES = {
     removeBg: true,
     autoBustCrop: true,
   },
+  local_bg_only: {
+    label: {
+      en: 'No AI — Remove Background Only',
+      uk: 'Без ШІ — Тільки видалення фону',
+    },
+    removeBg: true,
+    autoBustCrop: false,
+  },
   local_crop_only: {
     label: {
       en: 'No AI — 1:1 Bust Align & Trim Only',

@@ -321,6 +321,7 @@ export default function App() {
           removeBg,
           autoBustCrop: localCfg.autoBustCrop,
           bgTolerance: localBgTol,
+          edgeGradation,
           detectUrl,
         });
       } else {

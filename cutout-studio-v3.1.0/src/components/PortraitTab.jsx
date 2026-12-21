@@ -83,11 +83,16 @@ export default function PortraitTab({
                 onChange={onPortraitModeChange}
                 options={[
                   { id: 'local_bg_bust', label: t.localModeBust },
+                  { id: 'local_bg_only', label: t.localModeBgOnly },
                   { id: 'local_crop_only', label: t.localModeCrop },
                 ]}
               />
               <p key={portraitMode} className="fade-up text-[11px] text-txt-faint leading-snug min-h-[30px]">
-                {portraitMode === 'local_bg_bust' ? t.localHintBust : t.localHintCrop}
+                {portraitMode === 'local_bg_bust'
+                  ? t.localHintBust
+                  : portraitMode === 'local_bg_only'
+                  ? t.localHintBgOnly
+                  : t.localHintCrop}
               </p>
             </div>
           ) : (

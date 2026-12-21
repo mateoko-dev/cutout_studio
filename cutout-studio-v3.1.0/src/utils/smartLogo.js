@@ -2,7 +2,7 @@
 //   сначала классический алгоритм (мгновенно, сохраняет мелкий текст)
 //   результат плохой (текстура/мусор) -> лёгкая нейросеть U²-Netp локально в браузере
 //   совсем плохо (мелкий текст, тонкие линии) -> пользователь включает Gemini (отдельный переключатель)
-import { loadImage, autoTrimDataURL, fitSquareDataURL, processLogoLocalFile, softenEdges } from './imageProcessing';
+import { loadImage, autoTrimDataURL, fitSquareDataURL, processLogoLocalFile, softenEdges, removeSmallAlphaIslands } from './imageProcessing';
 import { boxFilter } from './guidedFilter';
 import { predictMatte } from './mlBackground';
 
@@ -190,6 +190,7 @@ export async function mlPersonCutout(file, onProgress, edgeGradation = 55) {
   const img = ctx.getImageData(0, 0, w, h);
   for (let i = 0; i < w * h; i++) img.data[i * 4 + 3] = Math.min(img.data[i * 4 + 3], matte[i]);
   ctx.putImageData(img, 0, 0);
+  removeSmallAlphaIslands(c, 0.0012); // как в редакторе: убираем мелкие острова маски
   softenEdges(c, edgeGradation / 100);
   return c.toDataURL('image/png');
 }
