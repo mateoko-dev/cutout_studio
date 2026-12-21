@@ -7,6 +7,7 @@ import {
   Download,
   FlaskConical,
   Trash2,
+  RotateCcw,
 } from 'lucide-react';
 import QueueCard from './QueueCard';
 import { Segmented, Switch, Accordion } from './ui';
@@ -29,6 +30,10 @@ export default function LogoTab({
   setUseGeminiLogo,
   localEngine,
   setLocalEngine,
+  geminiModelName,
+  logoPrompt,
+  setLogoPrompt,
+  onResetLogoPrompt,
   onTryGemini,
   onAddFiles,
   onRunLogoBatch,
@@ -44,6 +49,7 @@ export default function LogoTab({
 }) {
   const inputRef = useRef(null);
   const [advancedOpen, setAdvancedOpen] = useState(false);
+  const [promptOpen, setPromptOpen] = useState(false);
 
   const hasItems = items.length > 0;
   const hasDone = items.some((i) => i.status === 'done');
@@ -144,7 +150,7 @@ export default function LogoTab({
             />
             <p key={`${localEngine}-${useGeminiLogo}`} className="fade-up text-[11px] text-txt-faint leading-snug min-h-[30px]">
               {useGeminiLogo
-                ? t.engineHintGemini
+                ? t.engineHintGemini.replace('{model}', geminiModelName || 'Gemini')
                 : localEngine === 'auto'
                 ? t.engineHintAuto
                 : localEngine === 'classic'
@@ -160,7 +166,7 @@ export default function LogoTab({
             hint={t.useAiLogoShort}
           />
 
-          {(localEngine !== 'ai' || useGeminiLogo) && (
+          {!useGeminiLogo && localEngine === 'classic' && (
           <Accordion
             title={t.advancedTitle}
             summary={`${bgTolerance} · ${edgeGradation}%`}
@@ -247,6 +253,31 @@ export default function LogoTab({
             <Switch checked={cleanLetterHoles} onChange={setCleanLetterHoles} label={t.cleanLettersLabel} />
           </Accordion>
           )}
+
+          {useGeminiLogo && (
+            <Accordion
+              title={t.promptTitle}
+              summary={geminiModelName}
+              open={promptOpen}
+              onToggle={() => setPromptOpen((v) => !v)}
+            >
+              <textarea
+                value={logoPrompt}
+                onChange={(e) => setLogoPrompt(e.target.value)}
+                rows={6}
+                spellCheck={false}
+                className="w-full max-h-[220px] p-2.5 bg-surface-2 border border-border-hi rounded-control text-[11.5px] leading-relaxed text-txt-strong focus:outline-none focus:border-accent resize-y"
+              />
+              <button
+                type="button"
+                onClick={onResetLogoPrompt}
+                className="text-[11px] text-txt-dim hover:text-accent-txt flex items-center gap-1 transition-ui"
+              >
+                <RotateCcw size={11} />
+                <span>{t.resetPromptBtn}</span>
+              </button>
+            </Accordion>
+          )}
         </div>
       </div>
 
@@ -265,6 +296,18 @@ export default function LogoTab({
               >
                 <Download size={14} />
                 <span>{t.downloadZipBtn}</span>
+              </button>
+            )}
+            {hasItems && (
+              <button
+                type="button"
+                onClick={onLoadDemo}
+                title={t.tryDemoLogoBtn}
+                aria-label={t.tryDemoLogoBtn}
+                className="h-9 px-2.5 rounded-control border border-transparent text-[12px] text-txt-faint hover:text-txt-strong hover:bg-surface-2 flex items-center gap-1.5 transition-ui"
+              >
+                <FlaskConical size={13} />
+                <span>{t.demoShort}</span>
               </button>
             )}
             {hasItems && (

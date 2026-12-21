@@ -18,6 +18,7 @@ import {
   fileToB64,
   fileToDataURL,
   callGeminiImage,
+  GEMINI_MODELS,
 } from './utils/geminiApi';
 import {
   processLogoLocalFile,
@@ -47,6 +48,7 @@ export default function App() {
   const [edgeGradation, setEdgeGradation] = useState(55);
   const [cleanLetterHoles, setCleanLetterHoles] = useState(true);
   const [useGeminiLogo, setUseGeminiLogo] = useState(false);
+  const [logoPrompt, setLogoPrompt] = useState(LOGO_PROMPT);
   const [localEngine, setLocalEngineState] = useState(
     () => localStorage.getItem('cutout_local_engine') || 'auto'
   ); // 'auto' | 'classic' | 'ai'
@@ -146,7 +148,7 @@ export default function App() {
           apiKey,
           b64,
           mimeType: item.file.type,
-          prompt: LOGO_PROMPT,
+          prompt: logoPrompt.trim() || LOGO_PROMPT,
           model,
         });
         const img = await loadImage(`data:image/png;base64,${rawB64}`);
@@ -347,6 +349,10 @@ export default function App() {
             setCleanLetterHoles={setCleanLetterHoles}
             useGeminiLogo={useGeminiLogo}
             setUseGeminiLogo={setUseGeminiLogo}
+            geminiModelName={GEMINI_MODELS.find((m) => m.id === model)?.name || model}
+            logoPrompt={logoPrompt}
+            setLogoPrompt={setLogoPrompt}
+            onResetLogoPrompt={() => setLogoPrompt(LOGO_PROMPT)}
             onTryGemini={retryWithGemini}
             localEngine={localEngine}
             setLocalEngine={setLocalEngine}
