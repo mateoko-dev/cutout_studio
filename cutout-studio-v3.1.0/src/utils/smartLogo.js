@@ -2,7 +2,7 @@
 //   сначала классический алгоритм (мгновенно, сохраняет мелкий текст)
 //   результат плохой (текстура/мусор) -> лёгкая нейросеть U²-Netp локально в браузере
 //   совсем плохо (мелкий текст, тонкие линии) -> пользователь включает Gemini (отдельный переключатель)
-import { loadImage, autoTrimDataURL, processLogoLocalFile, softenEdges } from './imageProcessing';
+import { loadImage, autoTrimDataURL, fitSquareDataURL, processLogoLocalFile, softenEdges } from './imageProcessing';
 import { boxFilter } from './guidedFilter';
 import { predictMatte } from './mlBackground';
 
@@ -144,7 +144,7 @@ async function mlCutout(file, action, onProgress, edgeGradation = 55) {
   ctx.putImageData(img, 0, 0);
   softenEdges(c, edgeGradation / 100);
   const cutUrl = c.toDataURL('image/png');
-  return action === 'bg_only' ? cutUrl : autoTrimDataURL(cutUrl, 'transparent', true);
+  return action === 'bg_only' ? cutUrl : fitSquareDataURL(await autoTrimDataURL(cutUrl, 'transparent', true));
 }
 
 /**

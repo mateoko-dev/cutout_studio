@@ -1,5 +1,5 @@
 import React from 'react';
-import { Moon, Sun, KeyRound, Shapes, UserSquare2, SplitSquareHorizontal } from 'lucide-react';
+import { Moon, Sun, KeyRound, Shapes, UserSquare2 } from 'lucide-react';
 import { GEMINI_MODELS } from '../utils/geminiApi';
 
 export default function Header({
@@ -15,7 +15,6 @@ export default function Header({
   currentModel,
   hasKey,
   onOpenSettings,
-  onOpenShowcase,
 }) {
   const modelMeta = GEMINI_MODELS.find((m) => m.id === currentModel) || GEMINI_MODELS[0];
 
@@ -76,15 +75,6 @@ export default function Header({
 
       {/* Right Controls */}
       <div className="flex items-center gap-2 flex-wrap">
-        <button
-          type="button"
-          onClick={onOpenShowcase}
-          className="h-9 px-3 rounded-control bg-surface border border-border hover:border-border-hi text-[12px] font-medium text-txt hover:text-txt-strong flex items-center gap-1.5 transition-ui"
-        >
-          <SplitSquareHorizontal size={14} />
-          <span className="hidden sm:inline">{t.showcaseBtn}</span>
-        </button>
-
         {/* EN / UK Switcher */}
         <div className="h-9 p-0.5 rounded-control bg-surface border border-border flex items-center">
           {['uk', 'en'].map((code) => (

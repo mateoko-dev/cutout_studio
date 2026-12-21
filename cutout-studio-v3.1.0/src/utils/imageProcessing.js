@@ -857,6 +857,25 @@ export async function autoTrimDataURL(dataURL, mode = 'transparent', padBottom =
   return out.toDataURL('image/png');
 }
 
+
+/**
+ * Вписывает обрезанный логотип в квадрат 1:1 с прозрачными полями (по умолчанию 5% с каждой стороны).
+ */
+export async function fitSquareDataURL(dataURL, margin = 0.05) {
+  const img = await loadImage(dataURL);
+  const w = img.naturalWidth || img.width;
+  const h = img.naturalHeight || img.height;
+  const inner = Math.max(w, h);
+  const side = Math.round(inner / (1 - margin * 2));
+  const c = document.createElement('canvas');
+  c.width = side;
+  c.height = side;
+  const ctx = c.getContext('2d');
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(img, Math.round((side - w) / 2), Math.round((side - h) / 2), w, h);
+  return c.toDataURL('image/png');
+}
+
 export async function processLogoLocalFile(
   fileOrUrl,
   {
@@ -892,7 +911,7 @@ export async function processLogoLocalFile(
     if (action === 'bg_only') {
       return cutUrl;
     }
-    return await autoTrimDataURL(cutUrl, 'transparent', true);
+    return await fitSquareDataURL(await autoTrimDataURL(cutUrl, 'transparent', true));
   } finally {
     if (revoke) URL.revokeObjectURL(url);
   }

@@ -11,7 +11,6 @@ import {
 } from 'lucide-react';
 import QueueCard from './QueueCard';
 import InfoTooltip from './InfoTooltip';
-import BeforeAfterInline from './BeforeAfterInline';
 import { PORTRAIT_PRESETS, LOCAL_PORTRAIT_MODES } from '../utils/prompts';
 
 export default function PortraitTab({
@@ -39,7 +38,6 @@ export default function PortraitTab({
   onRemove,
   onClearAll,
   onLoadDemo,
-  onOpenShowcase,
 }) {
   const inputRef = useRef(null);
   const [promptOpen, setPromptOpen] = useState(false);
@@ -52,6 +50,7 @@ export default function PortraitTab({
 
   const handleDrop = (e) => {
     e.preventDefault();
+    e.stopPropagation();
     e.currentTarget.classList.remove('border-accent', 'bg-accent-soft');
     if (e.dataTransfer.files?.length) {
       onAddFiles([...e.dataTransfer.files]);
@@ -275,7 +274,7 @@ export default function PortraitTab({
         <div className="flex-1 min-h-0 overflow-y-auto pr-1">
           {items.length === 0 ? (
             <div className="h-full min-h-[340px] rounded-card border border-dashed border-border-hi bg-surface-2/50 flex items-center justify-center p-6">
-              <div className="w-full max-w-[820px] grid grid-cols-1 md:grid-cols-2 gap-6 items-center">
+              <div className="w-full max-w-[460px] flex flex-col gap-6">
                 <div className="space-y-3.5 text-left">
                   <h3 className="text-[16px] font-semibold text-txt-strong">
                     {t.emptyQueueTitle}
@@ -297,16 +296,8 @@ export default function PortraitTab({
                       <FlaskConical size={14} />
                       <span>{t.tryDemoPortraitBtn}</span>
                     </button>
-                    <button
-                      type="button"
-                      onClick={onOpenShowcase}
-                      className="h-10 px-3.5 rounded-control bg-surface border border-border-hi text-[13px] font-medium text-txt hover:text-txt-strong transition-ui"
-                    >
-                      {t.openShowcaseBtn}
-                    </button>
                   </div>
                 </div>
-                <BeforeAfterInline t={t} kind="portrait" />
               </div>
             </div>
           ) : (

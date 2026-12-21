@@ -5,7 +5,6 @@ import LogoTab from './components/LogoTab';
 import PortraitTab from './components/PortraitTab';
 import EditorModal from './components/EditorModal';
 import SettingsModal from './components/SettingsModal';
-import ShowcaseModal from './components/ShowcaseModal';
 import { TRANSLATIONS } from './utils/i18n';
 import { processLogoSmart } from './utils/smartLogo';
 import { LOGO_PROMPT, PORTRAIT_PRESETS, LOCAL_PORTRAIT_MODES } from './utils/prompts';
@@ -24,6 +23,7 @@ import {
   processLogoLocalFile,
   ensureTransparentCanvas,
   autoTrimDataURL,
+  fitSquareDataURL,
   loadImage,
   standardizePortrait,
   createDemoFile,
@@ -38,7 +38,7 @@ export default function App() {
   const [storageMode, setStorageMode] = useState(() => getStorageMode());
   const [apiKey, setApiKey] = useState(() => getStoredApiKey());
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [showcaseOpen, setShowcaseOpen] = useState(false);
+  const [dragging, setDragging] = useState(false);
 
   // Logo state & Smart Background Engine parameters
   const [logoItems, setLogoItems] = useState([]);
@@ -103,9 +103,46 @@ export default function App() {
     else setPortraitItems((p) => [...p, ...created]);
   }, []);
 
+  // Файлы можно бросить в любое место окна
+  useEffect(() => {
+    let depth = 0;
+    const hasFiles = (e) => [...(e.dataTransfer?.types || [])].includes('Files');
+    const enter = (e) => {
+      if (!hasFiles(e) || editorTarget) return;
+      depth++;
+      setDragging(true);
+    };
+    const over = (e) => {
+      if (hasFiles(e)) e.preventDefault();
+    };
+    const leave = (e) => {
+      if (!hasFiles(e)) return;
+      depth = Math.max(0, depth - 1);
+      if (!depth) setDragging(false);
+    };
+    const drop = (e) => {
+      if (!hasFiles(e)) return;
+      e.preventDefault();
+      depth = 0;
+      setDragging(false);
+      if (editorTarget || settingsOpen) return;
+      addFilesToQueue(activeTab, [...e.dataTransfer.files]);
+    };
+    window.addEventListener('dragenter', enter);
+    window.addEventListener('dragover', over);
+    window.addEventListener('dragleave', leave);
+    window.addEventListener('drop', drop);
+    return () => {
+      window.removeEventListener('dragenter', enter);
+      window.removeEventListener('dragover', over);
+      window.removeEventListener('dragleave', leave);
+      window.removeEventListener('drop', drop);
+    };
+  }, [activeTab, editorTarget, settingsOpen, addFilesToQueue]);
+
   useEffect(() => {
     const onPaste = (e) => {
-      if (editorTarget || settingsOpen || showcaseOpen) return;
+      if (editorTarget || settingsOpen) return;
       const tag = document.activeElement?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA') return;
       const imgs = [...(e.clipboardData?.items || [])].filter((i) => i.type.startsWith('image/'));
@@ -119,10 +156,10 @@ export default function App() {
     };
     window.addEventListener('paste', onPaste);
     return () => window.removeEventListener('paste', onPaste);
-  }, [activeTab, editorTarget, settingsOpen, showcaseOpen, addFilesToQueue]);
+  }, [activeTab, editorTarget, settingsOpen, addFilesToQueue]);
 
   // Process single logo with specified action ('bg_trim' | 'trim_only' | 'bg_only')
-  const processLogoOne = async (id, action = 'bg_trim', { forceGemini = false } = {}) => {
+  const processLogoOne = async (id, action = 'bg_trim', { forceGemini = false, engine: engineOverride = null } = {}) => {
     const gem = forceGemini || useGeminiLogo;
     const item = logoItems.find((i) => i.id === id);
     if (!item || item.status === 'processing') return;
@@ -142,6 +179,7 @@ export default function App() {
       let resDataUrl;
 
       let usedAi = false;
+      let usedEngine = gem && action !== 'trim_only' ? 'gemini' : null;
       if (gem && action !== 'trim_only') {
         const b64 = await fileToB64(item.file);
         const rawB64 = await callGeminiImage({
@@ -164,17 +202,18 @@ export default function App() {
         });
         const cutUrl = c.toDataURL('image/png');
         resDataUrl =
-          action === 'bg_only' ? cutUrl : await autoTrimDataURL(cutUrl, 'transparent', true);
+          action === 'bg_only' ? cutUrl : await fitSquareDataURL(await autoTrimDataURL(cutUrl, 'transparent', true));
       } else {
         let lastPct = -1;
         resDataUrl = await processLogoSmart(item.file, {
           action,
-          engine: localEngine,
+          engine: engineOverride || localEngine,
           tolerance: bgTolerance,
           edgeGradation,
           cleanLetterHoles,
           targetHex,
           onInfo: ({ engine: used, reason }) => {
+            usedEngine = used;
             if (used === 'ai') usedAi = true;
             if (used === 'ai') notify(reason === 'classic_failed' ? t.engineFallbackAi : t.engineUsedAi);
           },
@@ -189,7 +228,7 @@ export default function App() {
 
       setLogoItems((prev) =>
         prev.map((i) =>
-          i.id === id ? { ...i, status: 'done', result: resDataUrl, hintGemini: usedAi } : i
+          i.id === id ? { ...i, status: 'done', result: resDataUrl, hintGemini: usedAi, usedEngine } : i
         )
       );
     } catch (err) {
@@ -329,7 +368,6 @@ export default function App() {
         currentModel={model}
         hasKey={Boolean(apiKey)}
         onOpenSettings={() => setSettingsOpen(true)}
-        onOpenShowcase={() => setShowcaseOpen(true)}
       />
 
       <main className="flex-1 min-h-0 p-4 lg:px-6 lg:py-4 max-w-[1680px] w-full mx-auto flex flex-col lg:overflow-hidden">
@@ -358,7 +396,17 @@ export default function App() {
             setLocalEngine={setLocalEngine}
             onAddFiles={(files) => addFilesToQueue('logo', files)}
             onRunLogoBatch={runLogoBatch}
-            onProcessOne={(id) => processLogoOne(id, 'bg_trim')}
+            onProcessOne={(id) => {
+              // В режиме «Авто» повторный запуск пробует другой движок: простой фон <-> складний
+              const it = logoItems.find((i) => i.id === id);
+              let alt = null;
+              if (it?.status === 'done' && localEngine === 'auto' && !useGeminiLogo) {
+                if (it.usedEngine === 'classic') alt = 'ai';
+                else if (it.usedEngine === 'ai') alt = 'classic';
+              }
+              if (alt) notify(alt === 'ai' ? t.retryAltAi : t.retryAltClassic);
+              processLogoOne(id, 'bg_trim', { engine: alt });
+            }}
             onEdit={(item) => setEditorTarget({ type: 'logo', item })}
             onRename={(id, name) =>
               setLogoItems((p) => p.map((i) => (i.id === id ? { ...i, name } : i)))
@@ -371,7 +419,6 @@ export default function App() {
               const f = await createDemoFile('logo');
               addFilesToQueue('logo', [f]);
             }}
-            onOpenShowcase={() => setShowcaseOpen(true)}
           />
         ) : (
           <PortraitTab
@@ -411,7 +458,6 @@ export default function App() {
               const f = await createDemoFile('portrait');
               addFilesToQueue('portrait', [f]);
             }}
-            onOpenShowcase={() => setShowcaseOpen(true)}
           />
         )}
       </main>
@@ -458,8 +504,13 @@ export default function App() {
         />
       )}
 
-      {showcaseOpen && (
-        <ShowcaseModal t={t} onClose={() => setShowcaseOpen(false)} />
+      {dragging && (
+        <div className="fixed inset-0 z-[200] bg-black/60 backdrop-blur-sm flex items-center justify-center pointer-events-none fade-up">
+          <div className="px-10 py-8 rounded-card border-2 border-dashed border-accent bg-surface/90 text-center">
+            <div className="text-[18px] font-semibold text-txt-strong">{t.dropAnywhere}</div>
+            <div className="text-[12px] text-txt-dim mt-1">{t.dropAnywhereSub}</div>
+          </div>
+        </div>
       )}
 
       <div
