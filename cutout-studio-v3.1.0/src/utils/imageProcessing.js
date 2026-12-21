@@ -1039,12 +1039,17 @@ export async function standardizePortrait(
     subjH > targetBustH * 1.08 ? Math.min(bottomY, topY + targetBustH) : bottomY;
   const finalSubjH = cutBottomY - topY + 1;
 
+  // ширина кадра ограничена плечами (≈3.8 ширины головы), чтобы раскинутые руки не уменьшали портрет
+  const maxHalfW = headWidth * 1.9;
   let minX = w;
   let maxX = 0;
   for (let y = topY; y <= cutBottomY; y++) {
     if (rowMaxX[y] >= rowMinX[y]) {
-      if (rowMinX[y] < minX) minX = rowMinX[y];
-      if (rowMaxX[y] > maxX) maxX = rowMaxX[y];
+      const lo = Math.max(rowMinX[y], Math.floor(headCenterX - maxHalfW));
+      const hi = Math.min(rowMaxX[y], Math.ceil(headCenterX + maxHalfW));
+      if (hi < lo) continue;
+      if (lo < minX) minX = lo;
+      if (hi > maxX) maxX = hi;
     }
   }
   const subjW = Math.max(16, maxX - minX + 1);
@@ -1097,9 +1102,14 @@ export async function createDemoShowcasePair(kind = 'logo') {
 }
 
 export async function createDemoFile(kind = 'logo') {
+  if (kind === 'portrait') {
+    // Демо-портрет: готовое фото из public/demo
+    const res = await fetch(`${import.meta.env.BASE_URL}demo/portrait.webp`);
+    const blob = await res.blob();
+    return new File([blob], 'demo-portrait.webp', { type: 'image/webp' });
+  }
   const { beforeUrl } = await createDemoShowcasePair(kind);
   const res = await fetch(beforeUrl);
   const blob = await res.blob();
-  const fileName = kind === 'logo' ? 'demo-wordmark-apdo.png' : 'demo-portrait.png';
-  return new File([blob], fileName, { type: 'image/png' });
+  return new File([blob], 'demo-wordmark-apdo.png', { type: 'image/png' });
 }

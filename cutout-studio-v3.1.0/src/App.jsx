@@ -6,7 +6,7 @@ import PortraitTab from './components/PortraitTab';
 import EditorModal from './components/EditorModal';
 import SettingsModal from './components/SettingsModal';
 import { TRANSLATIONS } from './utils/i18n';
-import { processLogoSmart } from './utils/smartLogo';
+import { processLogoSmart, mlPersonCutout } from './utils/smartLogo';
 import { LOGO_PROMPT, PORTRAIT_PRESETS, LOCAL_PORTRAIT_MODES } from './utils/prompts';
 import {
   getStoredApiKey,
@@ -279,9 +279,19 @@ export default function App() {
     try {
       let outUrl;
       if (localCfg) {
-        const srcUrl = await fileToDataURL(item.file);
+        let srcUrl = await fileToDataURL(item.file);
+        let removeBg = localCfg.removeBg;
+        if (removeBg) {
+          // нейросеть вырезает человека, классический метод остаётся запасным вариантом
+          try {
+            srcUrl = await mlPersonCutout(item.file);
+            removeBg = false;
+          } catch (e) {
+            console.warn('[portrait] нейросеть недоступна, используем классику', e);
+          }
+        }
         outUrl = await standardizePortrait(srcUrl, {
-          removeBg: localCfg.removeBg,
+          removeBg,
           autoBustCrop: localCfg.autoBustCrop,
           bgTolerance: localBgTol,
         });

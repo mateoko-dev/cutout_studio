@@ -176,3 +176,20 @@ export async function processLogoSmart(file, opts = {}) {
   onInfo?.({ engine: 'ai', reason: 'classic_failed' });
   return mlCutout(file, action, onProgress, classicOpts.edgeGradation);
 }
+
+/**
+ * Вырезка человека нейросетью U²-Netp (для портретов цветовой метод не годится: светлое лицо на светлом фоне).
+ * Возвращает PNG с прозрачным фоном; кадрирование делает standardizePortrait.
+ */
+export async function mlPersonCutout(file, onProgress, edgeGradation = 55) {
+  const c = await fileToCanvas(file);
+  const w = c.width;
+  const h = c.height;
+  const matte = await predictMatte(c, onProgress);
+  const ctx = c.getContext('2d');
+  const img = ctx.getImageData(0, 0, w, h);
+  for (let i = 0; i < w * h; i++) img.data[i * 4 + 3] = Math.min(img.data[i * 4 + 3], matte[i]);
+  ctx.putImageData(img, 0, 0);
+  softenEdges(c, edgeGradation / 100);
+  return c.toDataURL('image/png');
+}
