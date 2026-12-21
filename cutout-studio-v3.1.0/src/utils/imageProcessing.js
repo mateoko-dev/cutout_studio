@@ -859,9 +859,10 @@ export async function autoTrimDataURL(dataURL, mode = 'transparent', padBottom =
 
 
 /**
- * Вписывает обрезанный логотип в квадрат 1:1 с прозрачными полями (по умолчанию 5% с каждой стороны).
+ * Вписывает обрезанный логотип в квадрат 1:1: сторона квадрата равна большей стороне содержимого,
+ * по меньшей стороне добавляются прозрачные поля (дополнительный отступ margin по умолчанию 0).
  */
-export async function fitSquareDataURL(dataURL, margin = 0.05) {
+export async function fitSquareDataURL(dataURL, margin = 0) {
   const img = await loadImage(dataURL);
   const w = img.naturalWidth || img.width;
   const h = img.naturalHeight || img.height;
