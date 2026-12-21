@@ -120,11 +120,12 @@ export default function App() {
   }, [activeTab, editorTarget, settingsOpen, showcaseOpen, addFilesToQueue]);
 
   // Process single logo with specified action ('bg_trim' | 'trim_only' | 'bg_only')
-  const processLogoOne = async (id, action = 'bg_trim') => {
+  const processLogoOne = async (id, action = 'bg_trim', { forceGemini = false } = {}) => {
+    const gem = forceGemini || useGeminiLogo;
     const item = logoItems.find((i) => i.id === id);
     if (!item || item.status === 'processing') return;
 
-    if (useGeminiLogo && action !== 'trim_only' && !apiKey) {
+    if (gem && action !== 'trim_only' && !apiKey) {
       setSettingsOpen(true);
       notify(t.keyMissing, 'err');
       return;
@@ -138,7 +139,8 @@ export default function App() {
       const targetHex = bgMode === 'custom' ? customBgHex : null;
       let resDataUrl;
 
-      if (useGeminiLogo && action !== 'trim_only') {
+      let usedAi = false;
+      if (gem && action !== 'trim_only') {
         const b64 = await fileToB64(item.file);
         const rawB64 = await callGeminiImage({
           apiKey,
@@ -171,6 +173,7 @@ export default function App() {
           cleanLetterHoles,
           targetHex,
           onInfo: ({ engine: used, reason }) => {
+            if (used === 'ai') usedAi = true;
             if (used === 'ai') notify(reason === 'classic_failed' ? t.engineFallbackAi : t.engineUsedAi);
           },
           onProgress: (pct) => {
@@ -183,7 +186,9 @@ export default function App() {
       }
 
       setLogoItems((prev) =>
-        prev.map((i) => (i.id === id ? { ...i, status: 'done', result: resDataUrl } : i))
+        prev.map((i) =>
+          i.id === id ? { ...i, status: 'done', result: resDataUrl, hintGemini: usedAi } : i
+        )
       );
     } catch (err) {
       setLogoItems((prev) =>
@@ -191,6 +196,17 @@ export default function App() {
       );
       notify(err.message, 'err');
     }
+  };
+
+  // Повторить через Gemini (кнопка-подсказка на карточке, когда локальный ИИ мог потерять мелкий текст)
+  const retryWithGemini = (id) => {
+    if (!apiKey) {
+      setSettingsOpen(true);
+      notify(t.keyMissing, 'err');
+      return;
+    }
+    setUseGeminiLogo(true);
+    processLogoOne(id, 'bg_trim', { forceGemini: true });
   };
 
   // Batch runner: processes pending items, or re-applies to all items when tweaking gradation
@@ -331,6 +347,7 @@ export default function App() {
             setCleanLetterHoles={setCleanLetterHoles}
             useGeminiLogo={useGeminiLogo}
             setUseGeminiLogo={setUseGeminiLogo}
+            onTryGemini={retryWithGemini}
             localEngine={localEngine}
             setLocalEngine={setLocalEngine}
             onAddFiles={(files) => addFilesToQueue('logo', files)}

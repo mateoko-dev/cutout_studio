@@ -5,6 +5,7 @@ export default function QueueCard({
   t,
   item,
   onProcess,
+  onTryGemini,
   onEdit,
   onRename,
   onDownload,
@@ -120,6 +121,17 @@ export default function QueueCard({
 
         {/* Actions */}
         <div className="mt-auto pt-1 flex flex-col gap-1.5">
+          {item.status === 'done' && item.hintGemini && onTryGemini && (
+            <button
+              type="button"
+              onClick={() => onTryGemini(item.id)}
+              title={t.geminiHintTip}
+              className="w-full px-2 py-1.5 rounded-[8px] bg-surface-2 border border-border text-[10.5px] leading-snug text-txt-dim hover:border-border-hi hover:text-txt-strong text-left transition-ui"
+            >
+              {t.geminiHint}
+            </button>
+          )}
+
           {item.status === 'done' && (
             <button
               type="button"

@@ -59,6 +59,8 @@ export const TRANSLATIONS = {
     engineUsedAi: 'Complex background: using local AI model…',
     engineFallbackAi: 'Classic cutout failed, switching to local AI model…',
     modelLoading: 'Loading AI model',
+    geminiHint: 'Local AI may have lost small text or thin lines. Retry with Gemini →',
+    geminiHintTip: 'Re-run this logo through Gemini (uses your API key)',
 
     // Portrait Tab
     portraitUploadTitle: 'Upload Portraits',
@@ -190,6 +192,8 @@ export const TRANSLATIONS = {
     engineUsedAi: 'Складний фон: використовую локальну ШІ-модель…',
     engineFallbackAi: 'Класична вирізка не впоралась, перемикаюсь на локальну ШІ-модель…',
     modelLoading: 'Завантаження ШІ-моделі',
+    geminiHint: 'Локальний ШІ міг втратити дрібний текст або тонкі лінії. Повторити через Gemini →',
+    geminiHintTip: 'Прогнати цей логотип через Gemini (використає ваш API-ключ)',
 
     // Portrait Tab
     portraitUploadTitle: 'Завантажити портрети',

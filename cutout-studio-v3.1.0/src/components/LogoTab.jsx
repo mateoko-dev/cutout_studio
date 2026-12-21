@@ -29,6 +29,7 @@ export default function LogoTab({
   setUseGeminiLogo,
   localEngine,
   setLocalEngine,
+  onTryGemini,
   onAddFiles,
   onRunLogoBatch,
   onProcessOne,
@@ -375,6 +376,7 @@ export default function LogoTab({
                   t={t}
                   item={item}
                   onProcess={onProcessOne}
+                  onTryGemini={onTryGemini}
                   onEdit={onEdit}
                   onRename={onRename}
                   onDownload={onDownloadOne}
